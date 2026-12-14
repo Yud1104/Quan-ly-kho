@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>Quản lý kho</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div id="loginScreen" class="login-screen">
+    <form id="loginForm" class="login-card">
+      <div class="brand-mark">K</div>
+      <p class="eyebrow">QUẢN LÝ TÀI SẢN</p>
+      <h1>Đăng nhập hệ thống</h1>
+      <p class="muted">Dùng tài khoản do quản trị viên cấp.</p>
+      <label for="loginUsername">Tên đăng nhập</label>
+      <input id="loginUsername" name="username" autocomplete="username" required>
+      <label for="loginPassword">Mật khẩu</label>
+      <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+      <p id="loginError" class="form-error" role="alert"></p>
+      <button class="button primary wide" type="submit">Đăng nhập</button>
+    </form>
+  </div>
+
+  <div id="app" class="app-shell" hidden>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Trang tổng quan">
+        <span class="brand-mark small">K</span>
+        <span><strong>Quản lý kho</strong><small>Điều hành tài sản tập trung</small></span>
+      </a>
+      <div class="topbar-right">
+        <span id="userBadge" class="user-badge"></span>
+        <button id="logoutButton" class="button ghost light">Đăng xuất</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Điều hướng chính">
+      <button class="tab active" data-tab="overview">Tổng quan</button>
+      <button class="tab" data-tab="inventory">Tồn kho</button>
+      <button class="tab" data-tab="movements">Nhập / Xuất</button>
+      <button class="tab" data-tab="loans">Mượn / Trả <span id="loanTabBadge" class="tab-count">0</span></button>
+      <button class="tab" data-tab="history">Lịch sử</button>
+      <button class="tab admin-only" data-tab="stocktake">Kiểm kê</button>
+      <button class="tab admin-only" data-tab="users">Người dùng</button>
+    </nav>
+
+    <main class="page">
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <section id="panel-overview" class="panel active">
+        <div class="page-heading">
+          <div><p class="eyebrow">BẢNG ĐIỀU KHIỂN</p><h1>Tổng quan kho</h1><p class="muted">Tình trạng tồn kho và các việc cần xử lý.</p></div>
+          <button class="button primary" data-open-item>＋ Thêm mặt hàng</button>
+        </div>
+        <div class="metric-grid">
+          <article class="metric"><span>Mã mặt hàng</span><strong id="metricItems">0</strong><small>Đang được theo dõi</small></article>
+          <article class="metric"><span>Tồn khả dụng</span><strong id="metricAvailable">0</strong><small id="metricOwned">Trên tổng 0 đơn vị</small></article>
+          <article class="metric warning"><span>Đang cho mượn</span><strong id="metricBorrowed">0</strong><small id="metricLoans">0 phiếu chưa trả</small></article>
+          <article class="metric danger"><span>Cần chú ý</span><strong id="metricAlerts">0</strong><small id="metricOverdue">0 phiếu quá hạn</small></article>
+        </div>
+        <div class="content-grid">
+          <article class="card">
+            <div class="card-heading"><div><h2>Cần bổ sung tồn kho</h2><p class="muted">Mặt hàng bằng hoặc thấp hơn mức cảnh báo.</p></div><button class="button ghost" data-goto="inventory">Xem tồn kho →</button></div>
+            <div class="table-scroll"><table><thead><tr><th>Mã / Mặt hàng</th><th>Vị trí</th><th class="numeric">Khả dụng</th><th class="numeric">Mức tối thiểu</th></tr></thead><tbody id="lowStockRows"></tbody></table></div>
+          </article>
+          <article class="card">
+            <div class="card-heading"><div><h2>Phiếu mượn quá hạn</h2><p class="muted">Nhắc người mượn sắp xếp hoàn trả.</p></div><button class="button ghost" data-goto="loans">Xem phiếu →</button></div>
+            <div id="overdueList" class="compact-list"></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="panel-inventory" class="panel">
+        <div class="page-heading"><div><p class="eyebrow">DANH MỤC</p><h1>Tồn kho</h1><p class="muted">Tồn sở hữu trừ đi lượng đang được mượn.</p></div><div class="button-row"><button id="exportInventory" class="button secondary">Xuất CSV</button><button class="button primary" data-open-item>＋ Thêm mặt hàng</button></div></div>
+        <div class="card">
+          <div class="toolbar"><input id="itemSearch" type="search" placeholder="Tìm mã, tên, ghi chú…"><select id="categoryFilter"><option value="">Tất cả nhóm</option></select><select id="locationFilter"><option value="">Tất cả vị trí</option></select><select id="stockFilter"><option value="">Mọi mức tồn</option><option value="low">Tồn thấp / hết</option><option value="available">Còn hàng</option></select></div>
+          <div class="table-scroll"><table><thead><tr><th>Mã</th><th>Mặt hàng</th><th>Nhóm</th><th>Vị trí</th><th class="numeric">Sở hữu</th><th class="numeric">Đang mượn</th><th class="numeric">Khả dụng</th><th class="numeric">Tối thiểu</th><th>Trạng thái</th><th></th></tr></thead><tbody id="itemRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="panel-movements" class="panel">
+        <div class="page-heading"><div><p class="eyebrow">LUÂN CHUYỂN HÀNG HÓA</p><h1>Nhập / Xuất kho</h1><p class="muted">Mọi thay đổi số lượng đều được lưu vào nhật ký.</p></div></div>
+        <div class="content-grid two">
+          <article class="card form-card"><div class="card-heading"><div><h2>Nhập kho</h2><p class="muted">Tăng số lượng sở hữu.</p></div><span class="round-icon green">↓</span></div>
+            <form id="stockInForm" class="stack-form">
+              <label>Mặt hàng<select name="itemId" class="item-select" required></select></label>
+              <div class="form-grid"><label>Số lượng<input name="quantity" type="number" min="1" step="1" required></label><label>Ngày nhập<input name="date" type="date" required></label></div>
+              <label>Người giao / nguồn cung cấp<input name="person" maxlength="160" required></label>
+              <label>Ghi chú<textarea name="note" rows="3" maxlength="1000" placeholder="Hóa đơn, tình trạng hàng…"></textarea></label>
+              <button class="button success" type="submit">Xác nhận nhập</button>
+            </form>
+          </article>
+          <article class="card form-card"><div class="card-heading"><div><h2>Xuất kho</h2><p class="muted">Chỉ xuất trong giới hạn tồn khả dụng.</p></div><span class="round-icon orange">↑</span></div>
+            <form id="stockOutForm" class="stack-form">
+              <label>Mặt hàng<select name="itemId" class="item-select" required></select></label>
+              <div class="form-grid"><label>Số lượng<input name="quantity" type="number" min="1" step="1" required></label><label>Ngày xuất<input name="date" type="date" required></label></div>
+              <label>Người nhận / bộ phận<input name="person" maxlength="160" required></label>
+              <label>Lý do<select name="reason"><option>Sử dụng</option><option>Cấp phát</option><option>Hư hỏng / thanh lý</option><option>Điều chuyển</option><option>Khác</option></select></label>
+              <label>Ghi chú<textarea name="note" rows="2" maxlength="1000"></textarea></label>
+              <button class="button danger-button" type="submit">Xác nhận xuất</button>
+            </form>
+          </article>
+        </div>
+      </section>
+
+      <section id="panel-loans" class="panel">
+        <div class="page-heading"><div><p class="eyebrow">THEO DÕI TÀI SẢN</p><h1>Mượn / Trả</h1><p class="muted">Theo dõi từng phiếu, số lượng hoàn trả và hạn trả.</p></div></div>
+        <div class="content-grid two">
+          <article class="card form-card"><div class="card-heading"><div><h2>Tạo phiếu mượn</h2><p class="muted">Số lượng mượn được kiểm tra lại trên máy chủ.</p></div></div>
+            <form id="loanForm" class="stack-form">
+              <label>Mặt hàng<select name="itemId" class="item-select" required></select></label>
+              <div class="form-grid"><label>Số lượng<input name="quantity" type="number" min="1" step="1" required></label><label>Ngày mượn<input name="borrowDate" type="date" required></label></div>
+              <label>Người mượn<input name="borrower" maxlength="160" required></label>
+              <div class="form-grid"><label>Bộ phận / liên hệ<input name="department" maxlength="120"></label><label>Hạn trả<input name="dueDate" type="date"></label></div>
+              <label>Tình trạng / ghi chú<textarea name="note" rows="3" maxlength="1000"></textarea></label>
+              <button class="button primary" type="submit">Tạo phiếu mượn</button>
+            </form>
+          </article>
+          <article class="card"><div class="card-heading"><div><h2>Danh sách phiếu</h2><p class="muted">Phiếu quá hạn được đánh dấu riêng.</p></div><select id="loanFilter"><option value="open">Đang mượn</option><option value="overdue">Quá hạn</option><option value="returned">Đã trả</option><option value="all">Tất cả</option></select></div>
+            <div class="table-scroll"><table><thead><tr><th>Mặt hàng</th><th>Người mượn</th><th class="numeric">Mượn / trả</th><th>Ngày / hạn</th><th>Trạng thái</th><th></th></tr></thead><tbody id="loanRows"></tbody></table></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="panel-history" class="panel">
+        <div class="page-heading"><div><p class="eyebrow">DẤU VẾT KIỂM TOÁN</p><h1>Lịch sử giao dịch</h1><p class="muted">Lưu người thao tác, nội dung, ngày và số lượng.</p></div><button id="exportHistory" class="button secondary">Xuất CSV</button></div>
+        <div class="card"><div class="toolbar"><input id="historySearch" type="search" placeholder="Tìm mặt hàng, người liên quan…"><select id="historyType"><option value="">Tất cả giao dịch</option><option value="in">Nhập kho</option><option value="out">Xuất kho</option><option value="borrow">Cho mượn</option><option value="return">Trả đồ</option><option value="adjust">Điều chỉnh</option></select><label class="date-filter">Từ ngày<input id="historyFrom" type="date"></label><label class="date-filter">Đến ngày<input id="historyTo" type="date"></label><button id="resetHistory" class="button ghost">Xóa lọc</button></div>
+          <div class="table-scroll"><table><thead><tr><th>Thời gian</th><th>Loại</th><th>Mặt hàng</th><th class="numeric">Số lượng</th><th>Người liên quan</th><th>Thực hiện bởi</th><th>Ghi chú</th></tr></thead><tbody id="historyRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="panel-stocktake" class="panel admin-only">
+        <div class="page-heading"><div><p class="eyebrow">ĐỐI CHIẾU THỰC TẾ</p><h1>Kiểm kê kho</h1><p class="muted">Ghi số lượng đếm được, chênh lệch sẽ tự động vào nhật ký.</p></div></div>
+        <div class="content-grid two">
+          <article class="card form-card"><div class="card-heading"><div><h2>Ghi nhận kiểm kê</h2><p class="muted">Không thể kiểm kê thấp hơn lượng đang cho mượn.</p></div></div>
+            <form id="stocktakeForm" class="stack-form">
+              <label>Mặt hàng<select name="itemId" class="item-select" required></select></label>
+              <label>Số lượng đếm thực tế<input name="countedQty" type="number" min="0" step="1" required></label>
+              <label>Ghi chú / lý do<input name="note" maxlength="500" required></label>
+              <button class="button primary" type="submit">Lưu kết quả kiểm kê</button>
+            </form>
+          </article>
+          <article class="card form-card"><div class="card-heading"><div><h2>Sao lưu / Khôi phục</h2></div></div><p class="muted">Bản JSON không chứa mật khẩu. Khôi phục sẽ thay thế toàn bộ hàng hóa, phiếu mượn và lịch sử sau khi kiểm tra dữ liệu.</p><div class="button-row" style="padding: 0 20px"><button id="backupButton" class="button secondary">Tải bản sao lưu JSON</button><label class="button secondary">Khôi phục JSON<input id="restoreFile" type="file" accept=".json,application/json" hidden></label></div></article>
+        </div>
+      </section>
+
+      <section id="panel-users" class="panel admin-only">
+        <div class="page-heading"><div><p class="eyebrow">QUẢN TRỊ TRUY CẬP</p><h1>Người dùng</h1><p class="muted">Cấp tài khoản riêng; mật khẩu được băm, vai trò được kiểm tra ở máy chủ.</p></div></div>
+        <div class="content-grid two">
+          <article class="card form-card"><div class="card-heading"><div><h2>Tạo tài khoản</h2><p class="muted">Mật khẩu cần ít nhất 12 ký tự.</p></div></div>
+            <form id="userForm" class="stack-form"><label>Tên đăng nhập<input name="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9._\-]+" required></label><label>Mật khẩu tạm thời<input name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password" required></label><label>Vai trò<select name="role"><option value="staff">Nhân viên</option><option value="admin">Quản trị viên</option></select></label><button class="button primary" type="submit">Tạo tài khoản</button></form>
+          </article>
+          <article class="card"><div class="card-heading"><div><h2>Tài khoản hệ thống</h2></div></div><div class="table-scroll"><table><thead><tr><th>Tên đăng nhập</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead><tbody id="userRows"></tbody></table></div></article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="itemDialog" class="dialog">
+    <form id="itemForm" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">DANH MỤC KHO</p><h2 id="itemDialogTitle">Thêm mặt hàng</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Đóng">×</button></div>
+      <div class="stack-form">
+        <label>Mã mặt hàng<input name="id" maxlength="40" pattern="[A-Za-z0-9._\-]+" required></label>
+        <label>Tên mặt hàng<input name="name" maxlength="160" required></label>
+        <div class="form-grid"><label>Nhóm<input name="category" maxlength="100" value="Khác"></label><label>Đơn vị<input name="unit" maxlength="40" value="Cái"></label></div>
+        <div class="form-grid"><label>Vị trí<input name="location" maxlength="100" value="Kho chính"></label><label>Mức tồn tối thiểu<input name="minStock" type="number" min="0" step="1" value="0" required></label></div>
+        <label><span id="itemQtyLabelText">Số lượng ban đầu</span><input name="totalQty" type="number" min="0" step="1" value="0" required></label>
+        <label>Ghi chú<textarea name="note" rows="3" maxlength="1000"></textarea></label>
+      </div>
+      <p id="itemFormError" class="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="button secondary" data-close-dialog>Hủy</button><button class="button primary" type="submit">Lưu mặt hàng</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="returnDialog" class="dialog">
+    <form id="returnForm" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">HOÀN TRẢ TÀI SẢN</p><h2>Xác nhận trả đồ</h2></div><button type="button" class="icon-button" data-close-dialog aria-label="Đóng">×</button></div>
+      <input name="loanId" type="hidden">
+      <div class="stack-form"><label>Số lượng trả<input name="quantity" type="number" min="1" step="1" required></label><label>Ngày trả<input name="date" type="date" required></label><label>Người trả<input name="person" maxlength="160" required></label><label>Tình trạng / ghi chú<textarea name="note" rows="3" maxlength="1000"></textarea></label></div>
+      <div class="dialog-actions"><button type="button" class="button secondary" data-close-dialog>Hủy</button><button class="button success" type="submit">Xác nhận đã trả</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
